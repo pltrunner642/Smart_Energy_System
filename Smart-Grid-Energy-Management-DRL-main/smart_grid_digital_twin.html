@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Energy Management</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      color: #e8f2ff;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 14% 14%, rgba(255, 195, 76, 0.22), transparent 34%),
+        radial-gradient(circle at 84% 20%, rgba(45, 180, 226, 0.24), transparent 30%),
+        linear-gradient(160deg, #071526 0%, #102746 100%);
+      transition: background 0.3s ease;
+    }
+    body.weather-sunny {
+      background:
+        radial-gradient(circle at 14% 14%, rgba(255, 210, 98, 0.26), transparent 34%),
+        radial-gradient(circle at 84% 20%, rgba(68, 193, 240, 0.22), transparent 30%),
+        linear-gradient(160deg, #071526 0%, #113156 100%);
+    }
+    body.weather-cloudy {
+      background:
+        repeating-linear-gradient(110deg, rgba(185, 214, 239, 0.08) 0 2px, transparent 2px 14px),
+        radial-gradient(circle at 14% 14%, rgba(130, 156, 193, 0.26), transparent 34%),
+        radial-gradient(circle at 84% 20%, rgba(103, 131, 170, 0.2), transparent 30%),
+        linear-gradient(160deg, #0c1a2f 0%, #22385a 100%);
+    }
+    body.weather-windy {
+      background:
+        linear-gradient(105deg, transparent 0 16%, rgba(193, 231, 255, 0.14) 17%, transparent 18%, transparent 35%, rgba(193, 231, 255, 0.12) 36%, transparent 37%),
+        radial-gradient(circle at 14% 14%, rgba(115, 213, 247, 0.25), transparent 34%),
+        radial-gradient(circle at 84% 20%, rgba(109, 170, 255, 0.2), transparent 30%),
+        linear-gradient(160deg, #071526 0%, #163863 100%);
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 16px;
+      font-size: 1.55rem;
+      color: #9ee8ff;
+      letter-spacing: 0.02em;
+    }
+    .top-strip {
+      max-width: 1160px;
+      margin: 0 auto 14px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .top-chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(164, 204, 236, 0.28);
+      background: rgba(14, 34, 56, 0.82);
+      color: #b6d2ec;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .top-chip strong { color: #e7f3ff; }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+    @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+
+    .room-container, .controls, .panel {
+      background: rgba(12, 28, 47, 0.84);
+      border-radius: 16px;
+      border: 1px solid rgba(175, 214, 247, 0.14);
+      box-shadow: 0 10px 34px rgba(0,0,0,0.36);
+      backdrop-filter: blur(5px);
+    }
+    .room-container { padding: 18px; }
+    .controls { padding: 20px; }
+    .panel { padding: 20px; margin-top: 20px; }
+
+    .scene-shell {
+      position: relative;
+      padding: 18px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(9, 22, 36, 0.8), rgba(6, 16, 28, 0.9));
+      border: 1px solid rgba(173, 214, 245, 0.16);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .scene-shell::before {
+      content: "";
+      position: absolute;
+      inset: -25% -12%;
+      background: radial-gradient(circle at 18% 22%, rgba(255, 230, 170, 0.25), transparent 40%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body.weather-cloudy .scene-shell::before {
+      background: radial-gradient(circle at 18% 22%, rgba(176, 196, 216, 0.26), transparent 42%);
+    }
+    body.weather-windy .scene-shell::before {
+      background: radial-gradient(circle at 18% 22%, rgba(152, 231, 255, 0.22), transparent 44%);
+    }
+
+    .room {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      max-width: 640px;
+      margin: 0 auto;
+      border-radius: 14px;
+      border: 2px solid rgba(163, 202, 238, 0.28);
+      overflow: hidden;
+      background: #232a3c;
+      z-index: 1;
+    }
+    .room::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(155deg, rgba(255,255,255,0.08), transparent 38%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .wall {
+      position: absolute;
+      inset: 0 0 28% 0;
+      background: linear-gradient(180deg, #2c364b 0%, #273144 70%, #242c3c 100%);
+      z-index: 1;
+    }
+    .floor {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 28%;
+      background: linear-gradient(180deg, #7a543a 0%, #6a4631 45%, #5c3b2a 100%);
+      z-index: 1;
+    }
+
+    .window-view {
+      position: absolute;
+      left: 6%;
+      top: 10%;
+      width: 36%;
+      height: 40%;
+      border-radius: 10px;
+      border: 2px solid rgba(210, 228, 247, 0.4);
+      overflow: hidden;
+      background: linear-gradient(180deg, #7ab5ea 0%, #4b82bd 60%, #2f5a87 100%);
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
+      z-index: 3;
+    }
+    .window-sun {
+      position: absolute;
+      right: 10%;
+      top: 12%;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff8d6 0%, #ffd672 45%, #f6a94d 75%);
+      box-shadow: 0 0 40px rgba(255, 214, 120, 0.5);
+    }
+    .window-cloud {
+      position: absolute;
+      left: 8%;
+      top: 18%;
+      width: 110px;
+      height: 34px;
+      background: rgba(255,255,255,0.75);
+      border-radius: 999px;
+      opacity: 0.5;
+    }
+    .window-cloud::before,
+    .window-cloud::after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,255,0.75);
+      border-radius: 999px;
+    }
+    .window-cloud::before { width: 44px; height: 30px; left: 10px; top: -14px; }
+    .window-cloud::after { width: 52px; height: 32px; right: 8px; top: -18px; }
+    .window-hills {
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: -18%;
+      height: 50%;
+      background: radial-gradient(circle at 30% 20%, #3f6b4f 0%, #2f4f3b 55%, #233a2d 100%);
+    }
+    .window-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+    .window-grid div { border: 1px solid rgba(255,255,255,0.2); }
+    body.weather-cloudy .window-sun { opacity: 0.35; }
+    body.weather-cloudy .window-cloud { opacity: 0.9; }
+    body.weather-windy .window-cloud { opacity: 0.65; }
+    body.weather-windy .window-view {
+      background: linear-gradient(180deg, #6aa6d8 0%, #3f76ab 60%, #2b4f78 100%);
+    }
+    body.night .window-view {
+      background: linear-gradient(180deg, #1a2440 0%, #111a2f 55%, #0b1222 100%);
+    }
+    body.night .window-sun { opacity: 0; }
+    body.night .window-cloud { opacity: 0.2; }
+    body.night .window-hills {
+      background: radial-gradient(circle at 30% 20%, #1f3a2b 0%, #16291f 55%, #0e1b15 100%);
+    }
+
+    .frame {
+      position: absolute;
+      right: 10%;
+      top: 18%;
+      width: 18%;
+      height: 22%;
+      border-radius: 10px;
+      border: 2px solid rgba(210, 228, 247, 0.25);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      z-index: 3;
+    }
+    .frame::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(90, 140, 200, 0.4), rgba(40, 60, 100, 0.6));
+    }
+
+    .sofa {
+      position: absolute;
+      right: 8%;
+      bottom: 22%;
+      width: 40%;
+      height: 22%;
+      border-radius: 16px 16px 10px 10px;
+      background: linear-gradient(180deg, #2f4567 0%, #22334f 100%);
+      border: 2px solid rgba(210, 228, 247, 0.1);
+      z-index: 3;
+    }
+    .sofa::before {
+      content: "";
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      top: -35%;
+      height: 50%;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #39557c 0%, #2b4061 100%);
+      border: 2px solid rgba(210, 228, 247, 0.08);
+    }
+    .sofa::after {
+      content: "";
+      position: absolute;
+      left: 8%;
+      top: 20%;
+      width: 26%;
+      height: 40%;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.15);
+    }
+
+    .rug {
+      position: absolute;
+      left: 34%;
+      bottom: 6%;
+      width: 36%;
+      height: 16%;
+      border-radius: 20px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.08), rgba(0,0,0,0.2));
+      z-index: 2;
+    }
+    .coffee-table {
+      position: absolute;
+      left: 40%;
+      bottom: 18%;
+      width: 18%;
+      height: 8%;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #a0744a 0%, #7a5133 100%);
+      border: 2px solid rgba(76,45,25,0.6);
+      z-index: 4;
+    }
+
+    .plant {
+      position: absolute;
+      left: 10%;
+      bottom: 22%;
+      width: 10%;
+      height: 22%;
+      z-index: 4;
+    }
+    .plant::before {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 15%;
+      width: 70%;
+      height: 32%;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #b57e55 0%, #86563a 100%);
+      border: 2px solid rgba(69,42,24,0.5);
+    }
+    .plant::after {
+      content: "";
+      position: absolute;
+      bottom: 32%;
+      left: 4%;
+      width: 92%;
+      height: 66%;
+      background: radial-gradient(circle at 50% 80%, #59a46f 0%, #2f6f49 70%);
+      border-radius: 50% 50% 40% 40%;
+    }
+
+    .lamp {
+      position: absolute;
+      right: 22%;
+      bottom: 28%;
+      width: 44px;
+      height: 110px;
+      z-index: 5;
+    }
+    .lamp-stand {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 5px;
+      height: 52px;
+      background: #c8c2b4;
+      transform: translateX(-50%);
+    }
+    .lamp-shade {
+      position: absolute;
+      bottom: 52px;
+      left: 50%;
+      width: 66px;
+      height: 36px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #f7e7c1 0%, #d5c4a0 100%);
+      border-radius: 0 0 16px 16px;
+      box-shadow: inset 0 -6px 10px rgba(0,0,0,0.2);
+    }
+    .bulb {
+      position: absolute;
+      bottom: 62px;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: #3b4654;
+      border: 2px solid #596778;
+      transition: background 0.35s, box-shadow 0.35s, border-color 0.35s;
+    }
+    .bulb.on { border-color: rgba(255,255,255,0.7); background: #ffe9a8; }
+    .bulb.on.solar { box-shadow: 0 0 26px 12px rgba(255,213,90,0.55); }
+    .bulb.on.wind  { box-shadow: 0 0 24px 10px rgba(246,242,223,0.5); }
+    .bulb.on.battery { box-shadow: 0 0 24px 10px rgba(244,178,75,0.5); }
+    .bulb.on.grid { box-shadow: 0 0 24px 10px rgba(255,255,255,0.5); }
+
+    .lamp-glow {
+      position: absolute;
+      right: 16%;
+      bottom: 26%;
+      width: 140px;
+      height: 140px;
+      background: radial-gradient(circle, rgba(255,223,162,0.35) 0%, rgba(255,223,162,0.08) 50%, transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .room.power-on .lamp-glow { opacity: 1; }
+
+    .power-row {
+      display: flex; justify-content: center; align-items: center; gap: 10px;
+    }
+    .switch {
+      width: 74px; height: 36px;
+      background: #2f4762;
+      border-radius: 18px;
+      cursor: pointer;
+      border: 2px solid rgba(153,189,221,0.42);
+      position: relative;
+      transition: background 0.2s;
+    }
+    .switch.on { background: #3ca859; border-color: #71d189; }
+    .switch-knob {
+      position: absolute; top: 3px; left: 3px;
+      width: 26px; height: 26px;
+      background: #f3f8ff; border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .switch.on .switch-knob { transform: translateX(38px); }
+
+    .controls h2, .panel h2 { font-size: 1rem; margin-bottom: 12px; color: #9fe7ff; }
+    .control-row { margin-bottom: 14px; }
+    .control-row label { display: block; font-size: 0.8rem; margin-bottom: 4px; opacity: 0.95; color: #bed8f2; }
+    input[type="range"] { width: 100%; accent-color: #52d0ec; }
+    .range-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(82, 208, 236, 0.18);
+      overflow: hidden;
+      border: 1px solid rgba(153,189,221,0.28);
+      margin-top: 6px;
+    }
+    .range-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #52d0ec, #7ae29e);
+      transition: width 0.25s ease;
+    }
+    select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid rgba(153,189,221,0.4);
+      background: #1b3554; color: #e8f2ff; font-size: 0.9rem;
+    }
+    .battery-indicator { display: flex; align-items: center; gap: 10px; }
+    .battery-bar {
+      flex: 1; height: 24px; background: #132640; border-radius: 6px;
+      overflow: hidden; border: 1px solid rgba(153,189,221,0.35);
+    }
+    .battery-fill { height: 100%; width: 60%; background: linear-gradient(90deg, #2d9e57, #56c778); transition: width 0.45s ease, background 0.3s ease; }
+    .battery-fill.low { background: linear-gradient(90deg, #9f3434, #d45555); }
+    .battery-fill.mid { background: linear-gradient(90deg, #9f7b34, #dfb257); }
+    .battery-value { font-size: 0.85rem; min-width: 36px; color: #cfe4f9; }
+
+    .panel-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 0.85rem;
+    }
+    .panel-row:last-child { border-bottom: none; }
+    .panel-key { opacity: 0.85; color: #c3daef; }
+    .panel-val { font-weight: 600; color: #98e6ff; }
+    .panel-val.reason { display: block; text-align: right; max-width: 220px; font-weight: normal; color: #c8e6f0; font-size: 0.8rem; }
+    .panel-val.source-badge {
+      border: 1px solid rgba(164, 204, 236, 0.28);
+      padding: 4px 8px;
+      border-radius: 999px;
+      min-width: 84px;
+      text-align: center;
+      background: rgba(13, 35, 56, 0.8);
+    }
+    .panel-val.source-badge.solar { background: rgba(240, 188, 78, 0.24); color: #ffd98a; }
+    .panel-val.source-badge.wind { background: rgba(195, 228, 241, 0.2); color: #e4f2fb; }
+    .panel-val.source-badge.battery { background: rgba(225, 146, 68, 0.24); color: #ffce9a; }
+    .panel-val.source-badge.grid { background: rgba(117, 169, 217, 0.24); color: #d8eafe; }
+    .confidence-bar { width: 80px; height: 8px; background: #12304a; border-radius: 4px; overflow: hidden; }
+    .confidence-fill { height: 100%; background: linear-gradient(90deg, #d9a248, #40b568); transition: width 0.3s; }
+    .btn {
+      width: 100%; padding: 10px 16px; margin-top: 12px; border: none; border-radius: 8px;
+      background: #287c9e; color: #fff; font-size: 0.9rem; cursor: pointer; transition: background 0.2s;
+    }
+    .btn:hover { background: #3791b4; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-bar {
+      margin-top: 12px; padding: 8px 12px; background: rgba(0,0,0,0.2);
+      border-radius: 8px; font-size: 0.8rem; color: #9fc8ea;
+    }
+    .top-chip { display: grid; grid-template-columns: 1fr 62px; align-items: center; gap: 8px; min-width: 170px; }
+    .top-chip canvas { width: 62px !important; height: 28px !important; }
+    .controls .btn-row, .controls .playback-row {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;
+    }
+    .controls .btn-row .btn {
+      width: auto; margin-top: 0; padding: 8px 10px; font-size: 0.8rem;
+    }
+    .btn.alt { background: #1f5d7f; }
+    .btn.warn { background: #8b5330; }
+    .playback-row .playback-btn {
+      flex: 1 1 auto;
+      padding: 14px 22px;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+    }
+    .playback-row .playback-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .playback-row #playBtn.playback-btn { background: linear-gradient(135deg, #2d9e6a, #287c9e); }
+    .playback-row #playBtn.playback-btn:hover:not(:disabled) { background: linear-gradient(135deg, #36b87a, #3791b4); }
+    .playback-row #stopBtn.playback-btn { background: linear-gradient(135deg, #c44a4a, #1f5d7f); }
+    .playback-row #stopBtn.playback-btn:hover:not(:disabled) { background: linear-gradient(135deg, #e05555, #2a7a9e); }
+    .inline-toggle { font-size: 0.78rem; color: #c7ddf1; display: flex; align-items: center; gap: 6px; padding: 4px 2px; }
+    .analytics-grid {
+      max-width: 1160px;
+      margin: 14px auto 0;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    .chart-card, .explain-panel, .compare-panel {
+      background: rgba(12, 28, 47, 0.84);
+      border-radius: 16px;
+      border: 1px solid rgba(175, 214, 247, 0.14);
+      padding: 14px;
+    }
+    .chart-title { color: #9fe7ff; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+    .chart-wrap { height: 250px; }
+    .side-stack { display: grid; gap: 16px; }
+    .factor-row {
+      display: grid;
+      grid-template-columns: 118px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: #c6ddf2;
+    }
+    .factor-bar { background: #153149; height: 8px; border-radius: 4px; overflow: hidden; }
+    .factor-fill { height: 100%; background: linear-gradient(90deg, #52c7f5, #74df8f); width: 0%; }
+    .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 8px; }
+    .compare-card { border: 1px solid rgba(175,214,247,0.16); border-radius: 10px; padding: 10px; background: rgba(9,26,44,0.72); }
+    .compare-head { color: #9fe7ff; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+    .compare-line { font-size: 0.78rem; color: #d2e9fb; margin-top: 3px; }
+    .hidden { display: none; }
+    @media (max-width: 920px) {
+      .analytics-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .compare-grid { grid-template-columns: 1fr; }
+      .factor-row { grid-template-columns: 92px 1fr 36px; }
+      .playback-row .playback-btn { padding: 12px 18px; font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body class="weather-sunny">
+  <h1>Smart Energy Management</h1>
+  <div class="top-strip">
+    <span class="top-chip"><span>Power <strong id="chipPower">OFF</strong></span><canvas id="sparkPower"></canvas></span>
+    <span class="top-chip"><span>Weather <strong id="chipWeather">Sunny</strong></span><canvas id="sparkSource"></canvas></span>
+    <span class="top-chip"><span>Source <strong id="chipSource">-</strong></span><canvas id="sparkDecision"></canvas></span>
+    <span class="top-chip"><span>Confidence <strong id="chipConf">0%</strong></span><canvas id="sparkConf"></canvas></span>
+  </div>
+
+  <div class="layout">
+    <div class="room-container">
+      <div class="scene-shell">
+        <div id="roomScene" class="room">
+          <div class="wall"></div>
+          <div class="floor"></div>
+
+          <div class="window-view" aria-hidden="true">
+            <div class="window-sun"></div>
+            <div class="window-cloud"></div>
+            <div class="window-hills"></div>
+            <div class="window-grid"><div></div><div></div><div></div><div></div></div>
+          </div>
+
+          <div class="frame" aria-hidden="true"></div>
+          <div class="sofa"></div>
+          <div class="rug"></div>
+          <div class="coffee-table"></div>
+          <div class="plant"></div>
+
+          <div class="lamp">
+            <div class="lamp-stand"></div>
+            <div class="lamp-shade"></div>
+            <div id="bulb" class="bulb" aria-label="Lamp light"></div>
+          </div>
+          <div class="lamp-glow" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="power-row">
+        <div id="switch" class="switch" role="switch" aria-checked="false" tabindex="0">
+          <span class="switch-knob"></span>
+        </div>
+        <span id="switchLabel">Power</span>
+      </div>
+    </div>
+    <div class="controls">
+      <h2>Simulation inputs</h2>
+      <div class="control-row">
+        <label for="time">Time of day</label>
+        <input type="range" id="time" min="0" max="23" value="12">
+        <span id="timeValue">12:00</span>
+        <div class="range-track"><div id="timeFill" class="range-fill"></div></div>
+      </div>
+      <div class="control-row">
+        <label for="weather">Weather</label>
+        <select id="weather">
+          <option value="sunny">Sunny</option>
+          <option value="cloudy">Cloudy</option>
+          <option value="windy">Windy</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label for="soc">Initial battery SOC</label>
+        <input type="range" id="soc" min="5" max="100" value="50">
+        <span id="socValue">50%</span>
+      </div>
+      <div class="control-row">
+        <label for="gridOutage">Grid outage simulation</label>
+        <select id="gridOutage">
+          <option value="off">No outage</option>
+          <option value="on">Outage active</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label>Battery level (display from DRL)</label>
+        <div class="battery-indicator">
+          <div class="battery-bar">
+            <div id="batteryFill" class="battery-fill" style="width: 50%"></div>
+          </div>
+          <span id="batteryValue" class="battery-value">50%</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="fetchBtn" class="btn">Request DRL decision</button>
+        <button id="resetBtn" class="btn alt">Reset session</button>
+      </div>
+      <div class="playback-row">
+        <button id="playBtn" class="btn playback-btn">Start 24h playback</button>
+        <button id="stopBtn" class="btn alt playback-btn" disabled>Stop</button>
+        <label class="inline-toggle"><input id="compareToggle" type="checkbox">Compare DRL vs Rule-based</label>
+        <label class="inline-toggle"><input id="autoWeatherToggle" type="checkbox" checked>Auto weather in playback</label>
+      </div>
+      <div id="statusBar" class="status-bar">Switch ON to request decision.</div>
+
+      <div class="panel">
+        <h2>Smart decision panel (DRL only)</h2>
+        <div class="panel-row">
+          <span class="panel-key">Energy source</span>
+          <span id="outSource" class="panel-val source-badge">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-key">Confidence (relative)</span>
+          <div class="confidence-bar"><div id="confFill" class="confidence-fill" style="width: 0%"></div></div>
+          <span id="outConf" class="panel-val">0%</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-key">Battery level</span>
+          <span id="outBattery" class="panel-val">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-key">Grid usage</span>
+          <span id="outGrid" class="panel-val">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-key">Reason</span>
+          <span id="outReason" class="panel-val reason">-</span>
+        </div>
+      </div>
+      <div class="panel explain-panel">
+        <h2>Decision explainability</h2>
+        <div id="explainSummary" class="panel-val reason">Run a decision to inspect weighted factors.</div>
+        <div class="factor-row"><span>Weather</span><div class="factor-bar"><div id="factorWeather" class="factor-fill"></div></div><span id="factorWeatherVal">0%</span></div>
+        <div class="factor-row"><span>Time of day</span><div class="factor-bar"><div id="factorTime" class="factor-fill"></div></div><span id="factorTimeVal">0%</span></div>
+        <div class="factor-row"><span>Battery SOC</span><div class="factor-bar"><div id="factorSoc" class="factor-fill"></div></div><span id="factorSocVal">0%</span></div>
+        <div class="factor-row"><span>Cost/Carbon</span><div class="factor-bar"><div id="factorCost" class="factor-fill"></div></div><span id="factorCostVal">0%</span></div>
+        <div class="panel-row">
+          <span class="panel-key">Next best alternative</span>
+          <span id="nextBest" class="panel-val">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-key">Confidence gap</span>
+          <span id="confGap" class="panel-val">-</span>
+        </div>
+      </div>
+      <div id="comparePanel" class="panel compare-panel hidden">
+        <h2>Compare mode: DRL vs Rule-based</h2>
+        <div class="compare-grid">
+          <div class="compare-card">
+          <div class="compare-head">DRL Policy</div>
+          <div id="cmpDrlSource" class="compare-line">Source: -</div>
+          <div id="cmpDrlConf" class="compare-line">Confidence (relative): -</div>
+          <div id="cmpDrlGrid" class="compare-line">Grid usage: -</div>
+          </div>
+          <div class="compare-card">
+          <div class="compare-head">Rule-based Policy</div>
+          <div id="cmpRuleSource" class="compare-line">Source: -</div>
+          <div id="cmpRuleConf" class="compare-line">Confidence (relative): -</div>
+          <div id="cmpRuleGrid" class="compare-line">Grid usage: -</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="analytics-grid">
+    <div class="chart-card">
+      <div class="chart-title">Live trends: relative confidence, battery, grid usage</div>
+      <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="side-stack">
+      <div class="chart-card">
+        <div class="chart-title">Source mix by hour (stacked)</div>
+        <div class="chart-wrap"><canvas id="sourceMixChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="smart_grid_ui_enhancements.js"></script>
+</body>
+</html>
